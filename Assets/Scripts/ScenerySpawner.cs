@@ -102,10 +102,12 @@ public class ScenerySpawner : MonoBehaviour
         return g;
     }
 
-    // One of your own models, with its colliders removed
+    // One of your own models, with its colliders removed.
+    // The model's own rotation (for example -90 on X from Blender) is kept,
+    // and our spin around the Y axis is added on top.
     GameObject Place(GameObject prefab, Vector3 pos, Quaternion rot, float scale)
     {
-        GameObject g = Instantiate(prefab, pos, rot, transform);
+        GameObject g = Instantiate(prefab, pos, rot * prefab.transform.rotation, transform);
         g.transform.localScale = prefab.transform.localScale * scale;
         foreach (Collider c in g.GetComponentsInChildren<Collider>()) Destroy(c);
         items.Add(g);
