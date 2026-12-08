@@ -13,6 +13,33 @@ public class Question
     public int correctIndex; // position in the choices list (0, 1, or 2)
 }
 
+// One set of numbers per difficulty level (you can edit them on GameManager)
+[System.Serializable]
+public class DifficultyPreset
+{
+    public string name = "Normal";
+    public float startSpeed = 8f;        // runner speed at the start
+    public float speedIncrease = 0.3f;   // speed added after each correct answer
+    public float maxSpeed = 16f;
+    public float spawnDistance = 45f;    // how far ahead the gates appear (bigger = more time)
+    public int lives = 3;
+    [Range(0f, 1f)] public float powerUpChance = 0.7f;
+
+    public DifficultyPreset() { }
+
+    public DifficultyPreset(string name, float startSpeed, float speedIncrease, float maxSpeed,
+                            float spawnDistance, int lives, float powerUpChance)
+    {
+        this.name = name;
+        this.startSpeed = startSpeed;
+        this.speedIncrease = speedIncrease;
+        this.maxSpeed = maxSpeed;
+        this.spawnDistance = spawnDistance;
+        this.lives = lives;
+        this.powerUpChance = powerUpChance;
+    }
+}
+
 public class QuizManager : MonoBehaviour
 {
     [Header("Question UI")]
@@ -35,6 +62,18 @@ public class QuizManager : MonoBehaviour
     [Header("References")]
     public PlayerController player;
 
+    [Header("Difficulty (0 = Easy, 1 = Normal, 2 = Hard)")]
+    public DifficultyPreset[] presets =
+    {
+        new DifficultyPreset("Easy",   6f,  0.15f, 10f, 60f, 5, 0.9f),
+        new DifficultyPreset("Normal", 8f,  0.30f, 16f, 45f, 3, 0.7f),
+        new DifficultyPreset("Hard",   10f, 0.50f, 20f, 35f, 2, 0.5f)
+    };
+
+    [Header("Lives")]
+    public int startingLives = 3;
+    public TMP_Text livesText;
+
     [Header("Power-ups")]
     public PowerUpSpawner powerUps;
     public TMP_Text powerUpText;
@@ -47,6 +86,10 @@ public class QuizManager : MonoBehaviour
     public AudioSource musicSource;   // background music (on Main Camera)
     public AudioClip correctSound;
     public AudioClip wrongSound;
+    public AudioClip shieldSound;     // power-up pickup sounds
+    public AudioClip fiftySound;
+    public AudioClip slowSound;
+    public AudioClip doubleSound;
 
     [Header("Settings")]
     public float spawnDistance = 40f;
@@ -74,6 +117,7 @@ public class QuizManager : MonoBehaviour
     int score, highScore;
     int questionsAnswered;
     int lastQuestion = -1;
+    readonly List<int> deck = new List<int>();   // questions left to ask before any repeats
     int correctLane, chosenLane = -1;
     float startZ, rowZ;
     bool over;
@@ -81,19 +125,41 @@ public class QuizManager : MonoBehaviour
     GameObject currentRow;
     Coroutine feedbackRoutine;
 
+    int lives;
+
+    // True once the game has ended (used by the pause menu)
+    public bool IsOver { get { return over; } }
+
     // Power-up state
     bool hasShield;
     int doubleLeft;
     float slowTimer;
 
+    void ApplyDifficulty()
+    {
+        if (presets == null || presets.Length == 0) return;
+
+        DifficultyPreset d = presets[Mathf.Clamp(GameSettings.Difficulty, 0, presets.Length - 1)];
+        player.forwardSpeed = d.startSpeed;
+        speedIncrease = d.speedIncrease;
+        maxSpeed = d.maxSpeed;
+        spawnDistance = d.spawnDistance;
+        startingLives = d.lives;
+        if (powerUps != null) powerUps.spawnChance = d.powerUpChance;
+    }
+
     void Start()
     {
         Time.timeScale = 1f;
+        ApplyDifficulty();
         gameOverPanel.SetActive(false);
         if (feedbackText != null) feedbackText.text = "";
         if (flashOverlay != null) flashOverlay.color = new Color(1f, 1f, 1f, 0f);
         if (powerUpText != null) powerUpText.text = "";
         player.speedMultiplier = 1f;
+        if (musicSource != null) musicSource.mute = GameSettings.MusicMuted;
+        lives = startingLives;
+        UpdateLivesUI();
 
         highScore = PlayerPrefs.GetInt(GameSettings.HighScoreKey, 0);
         LoadQuestions();
@@ -137,6 +203,32 @@ public class QuizManager : MonoBehaviour
         Q("10 + 10 = ?", "20", "100", "15", 0);
         Q("What is half of 10?", "2", "5", "20", 1);
         Q("How many sides does a square have?", "4", "3", "6", 0);
+        Q("7 + 2 = ?", "8", "9", "10", 1);
+        Q("9 - 3 = ?", "6", "5", "7", 0);
+        Q("5 x 3 = ?", "10", "15", "20", 1);
+        Q("6 x 2 = ?", "12", "10", "14", 0);
+        Q("15 - 5 = ?", "5", "10", "20", 1);
+        Q("4 + 4 = ?", "8", "6", "10", 0);
+        Q("3 + 9 = ?", "11", "12", "13", 1);
+        Q("18 / 2 = ?", "9", "8", "6", 0);
+        Q("7 - 7 = ?", "0", "1", "7", 0);
+        Q("1 x 9 = ?", "1", "9", "10", 1);
+        Q("30 + 20 = ?", "40", "50", "60", 1);
+        Q("100 - 50 = ?", "40", "60", "50", 2);
+        Q("How many sides does a rectangle have?", "4", "3", "5", 0);
+        Q("Which is the smallest number?", "8", "2", "5", 1);
+        Q("How many minutes are in an hour?", "30", "60", "100", 1);
+        Q("What is double 4?", "6", "8", "10", 1);
+        Q("What comes after 9?", "8", "10", "11", 1);
+        Q("What comes before 5?", "4", "6", "3", 0);
+        Q("Count by 2s: 2, 4, 6, ?", "7", "8", "9", 1);
+        Q("Count by 5s: 5, 10, 15, ?", "20", "25", "18", 0);
+        Q("How many corners does a triangle have?", "3", "4", "2", 0);
+        Q("11 + 1 = ?", "12", "10", "13", 0);
+        Q("8 - 2 = ?", "6", "7", "5", 0);
+        Q("3 + 3 + 3 = ?", "6", "9", "12", 1);
+        Q("What is half of 8?", "2", "4", "6", 1);
+        Q("10 x 2 = ?", "12", "20", "200", 1);
     }
 
     void AddITQuestions()
@@ -157,6 +249,30 @@ public class QuizManager : MonoBehaviour
         Q("What does HTML make?", "Music", "Paper", "Web pages", 2);
         Q("Which one is an operating system?", "Windows", "Chrome", "Paint", 0);
         Q("Which key starts a new line?", "Shift", "Enter", "Esc", 1);
+        Q("Which part is the brain of the computer?", "CPU", "Mouse", "Speaker", 0);
+        Q("Which device takes photos on a phone?", "Camera", "Speaker", "Charger", 0);
+        Q("What do you press to turn on a computer?", "Power button", "Mouse", "Spacebar", 0);
+        Q("Which device plays sound?", "Speaker", "Monitor", "Keyboard", 0);
+        Q("Which app is used to send emails?", "Gmail", "Paint", "Calculator", 0);
+        Q("Which one is a search engine?", "Google", "Word", "Paint", 0);
+        Q("What does the Space bar do?", "Makes a space", "Prints a page", "Turns off the PC", 0);
+        Q("Which key deletes letters backward?", "Backspace", "Tab", "Enter", 0);
+        Q("Which shortcut pastes?", "Ctrl+V", "Ctrl+C", "Ctrl+P", 0);
+        Q("Which shortcut saves?", "Ctrl+S", "Ctrl+Q", "Ctrl+B", 0);
+        Q("A small picture on the desktop is called?", "Icon", "Wire", "Cable", 0);
+        Q("Which device lets you hear sound privately?", "Headphones", "Keyboard", "Scanner", 0);
+        Q("YouTube is mostly for?", "Watching videos", "Printing", "Typing", 0);
+        Q("A computer you can carry is a?", "Laptop", "Printer", "Monitor", 0);
+        Q("Which one stores files in the cloud?", "Google Drive", "Calculator", "Paint", 0);
+        Q("What does a scanner do?", "Copies paper to the computer", "Plays music", "Types words", 0);
+        Q("What protects a computer from viruses?", "Antivirus", "Speaker", "Mouse", 0);
+        Q("Which one is a phone brand?", "Samsung", "Windows", "Chrome", 0);
+        Q("A secret word to log in is a?", "Password", "Printer", "Pixel", 0);
+        Q("Which one is a video call app?", "Zoom", "Excel", "Paint", 0);
+        Q("Which number system do computers use?", "Binary", "Roman", "Metric", 0);
+        Q("What does Ctrl+Z do?", "Undo", "Print", "Close", 0);
+        Q("The @ symbol is used in?", "Email addresses", "Math", "Music", 0);
+        Q("Which one is used to draw on a computer?", "Paint", "Calculator", "Clock", 0);
     }
 
     void AddGeneralQuestions()
@@ -177,6 +293,30 @@ public class QuizManager : MonoBehaviour
         Q("What color is grass?", "Purple", "Pink", "Green", 2);
         Q("Which one is a vegetable?", "Carrot", "Cake", "Candy", 0);
         Q("How many legs does a dog have?", "2", "4", "6", 1);
+        Q("How many colors are there in a rainbow?", "7", "5", "9", 0);
+        Q("What is the national flower of the Philippines?", "Sampaguita", "Rose", "Sunflower", 0);
+        Q("Who is the president of the Philippines?", "Bongbong Marcos", "Rodrigo Duterte", "Joseph Estrada", 0);
+        Q("What is the national animal of the Philippines?", "Carabao", "Tiger", "Horse", 0);
+        Q("What is the national bird of the Philippines?", "Philippine Eagle", "Parrot", "Crow", 0);
+        Q("What is the national language of the Philippines?", "Filipino", "English", "Spanish", 0);
+        Q("How many islands does the Philippines have?", "More than 7,000", "About 100", "About 500", 0);
+        Q("How many stars are on the Philippine flag?", "3", "5", "8", 0);
+        Q("Which continent is the Philippines in?", "Asia", "Europe", "Africa", 0);
+        Q("Which animal gives us milk?", "Cow", "Snake", "Eagle", 0);
+        Q("How many hours are in a day?", "24", "12", "60", 0);
+        Q("What color is a ripe tomato?", "Red", "Blue", "Black", 0);
+        Q("Which one is a planet?", "Mars", "Moon", "Sun", 0);
+        Q("How many letters are in the English alphabet?", "26", "24", "30", 0);
+        Q("Which animal can fly?", "Bird", "Dog", "Fish", 0);
+        Q("What comes after Monday?", "Tuesday", "Sunday", "Friday", 0);
+        Q("Which month comes after January?", "February", "March", "December", 0);
+        Q("What do plants need to grow?", "Water and sunlight", "Plastic", "Candy", 0);
+        Q("Which is the largest ocean?", "Pacific", "Atlantic", "Arctic", 0);
+        Q("What do we call a baby dog?", "Puppy", "Kitten", "Calf", 0);
+        Q("What do we call a baby cat?", "Kitten", "Puppy", "Chick", 0);
+        Q("Which animal has a very long neck?", "Giraffe", "Rabbit", "Turtle", 0);
+        Q("Which one is a Filipino vehicle?", "Jeepney", "Pillow", "Spoon", 0);
+        Q("What do we use to see in the dark?", "Flashlight", "Spoon", "Pillow", 0);
     }
 
     void Update()
@@ -202,18 +342,46 @@ public class QuizManager : MonoBehaviour
         }
     }
 
+    // Every question is asked once before any question comes back
+    int NextQuestionIndex()
+    {
+        if (deck.Count == 0)
+        {
+            for (int i = 0; i < questions.Count; i++) deck.Add(i);
+
+            for (int i = deck.Count - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+                int tmp = deck[i];
+                deck[i] = deck[j];
+                deck[j] = tmp;
+            }
+
+            // The next question is taken from the end, so make sure it isn't the one just asked
+            int last = deck.Count - 1;
+            if (deck.Count > 1 && deck[last] == lastQuestion)
+            {
+                int tmp = deck[last];
+                deck[last] = deck[0];
+                deck[0] = tmp;
+            }
+        }
+
+        int pick = deck[deck.Count - 1];
+        deck.RemoveAt(deck.Count - 1);
+        return pick;
+    }
+
     void SpawnQuestion()
     {
-        // Pick a question, never the same one twice in a row
-        int index;
-        do { index = Random.Range(0, questions.Count); }
-        while (index == lastQuestion && questions.Count > 1);
+        // Pick the next question from a shuffled deck, so none repeats until all have been asked
+        int index = NextQuestionIndex();
         lastQuestion = index;
 
         Question q = questions[index];
         correctText = q.choices[q.correctIndex];
         questionText.text = q.text;
-        if (questionNumberText != null) questionNumberText.text = GameSettings.CategoryName + " - Question " + (questionsAnswered + 1);
+        if (questionNumberText != null) questionNumberText.text = GameSettings.CategoryName + " (" + GameSettings.DifficultyName + ") - Question " + (questionsAnswered + 1);
         if (questionPanel != null) StartCoroutine(PopIn(questionPanel));
 
         // Shuffle which lane gets which choice
@@ -315,10 +483,12 @@ public class QuizManager : MonoBehaviour
         {
             case PowerUpType.Shield:
                 hasShield = true;
+                Play(shieldSound);
                 ShowFeedback("SHIELD!", c);
                 break;
 
             case PowerUpType.Fifty:
+                Play(fiftySound);
                 if (CrossOutOneWrongGate()) ShowFeedback("50/50!", c);
                 else ShowFeedback("50/50 (nothing to remove)", c);
                 break;
@@ -326,11 +496,13 @@ public class QuizManager : MonoBehaviour
             case PowerUpType.Slow:
                 slowTimer = slowDuration;
                 player.speedMultiplier = slowMultiplier;
+                Play(slowSound);
                 ShowFeedback("SLOW!", c);
                 break;
 
             case PowerUpType.Double:
                 doubleLeft = doubleCount;
+                Play(doubleSound);
                 ShowFeedback("x2 POINTS!", c);
                 break;
         }
@@ -422,8 +594,31 @@ public class QuizManager : MonoBehaviour
         }
         else
         {
-            GameOver();
+            // A wrong answer costs one life
+            lives--;
+            UpdateLivesUI();
+
+            if (lives > 0)
+            {
+                string answer = correctText;   // remember it before the next question replaces it
+                Play(wrongSound);
+                ShowFeedback("Wrong! Answer: " + answer, new Color(1f, 0.4f, 0.4f));
+                StartCoroutine(Flash(new Color(1f, 0.2f, 0.2f), 0.3f));
+                Destroy(currentRow);
+                SpawnQuestion();
+            }
+            else
+            {
+                GameOver();
+            }
         }
+    }
+
+    void UpdateLivesUI()
+    {
+        if (livesText == null) return;
+        livesText.text = "Lives: " + lives;
+        livesText.color = (lives <= 1) ? new Color(1f, 0.35f, 0.35f) : Color.white;
     }
 
     string PraiseFor(int s)
