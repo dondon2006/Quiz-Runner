@@ -118,6 +118,7 @@ public class QuizManager : MonoBehaviour
     int questionsAnswered;
     int lastQuestion = -1;
     readonly List<int> deck = new List<int>();   // questions left to ask before any repeats
+    readonly HashSet<int> seen = new HashSet<int>();   // questions already asked (saved between games)
     int correctLane, chosenLane = -1;
     float startZ, rowZ;
     bool over;
@@ -163,6 +164,7 @@ public class QuizManager : MonoBehaviour
 
         highScore = PlayerPrefs.GetInt(GameSettings.HighScoreKey, 0);
         LoadQuestions();
+        LoadSeen();
 
         UpdateUI();
         SpawnQuestion();
@@ -229,6 +231,64 @@ public class QuizManager : MonoBehaviour
         Q("3 + 3 + 3 = ?", "6", "9", "12", 1);
         Q("What is half of 8?", "2", "4", "6", 1);
         Q("10 x 2 = ?", "12", "20", "200", 1);
+        Q("1 + 1 = ?", "2", "3", "4", 0);
+        Q("4 + 3 = ?", "7", "6", "5", 0);
+        Q("6 + 4 = ?", "10", "9", "12", 0);
+        Q("5 + 6 = ?", "11", "9", "12", 0);
+        Q("9 + 1 = ?", "10", "9", "11", 0);
+        Q("8 + 8 = ?", "16", "14", "18", 0);
+        Q("7 + 5 = ?", "12", "14", "13", 0);
+        Q("10 + 5 = ?", "15", "14", "17", 0);
+        Q("12 + 3 = ?", "15", "16", "13", 0);
+        Q("25 + 25 = ?", "50", "45", "55", 0);
+        Q("9 - 5 = ?", "4", "6", "3", 0);
+        Q("8 - 3 = ?", "5", "3", "4", 0);
+        Q("14 - 7 = ?", "7", "5", "8", 0);
+        Q("20 - 10 = ?", "10", "8", "12", 0);
+        Q("16 - 8 = ?", "8", "7", "9", 0);
+        Q("11 - 4 = ?", "7", "5", "8", 0);
+        Q("50 - 25 = ?", "25", "30", "20", 0);
+        Q("13 - 6 = ?", "7", "5", "6", 0);
+        Q("2 x 2 = ?", "4", "2", "6", 0);
+        Q("2 x 6 = ?", "12", "10", "14", 0);
+        Q("3 x 4 = ?", "12", "13", "10", 0);
+        Q("4 x 4 = ?", "16", "17", "18", 0);
+        Q("5 x 5 = ?", "25", "20", "30", 0);
+        Q("2 x 9 = ?", "18", "16", "17", 0);
+        Q("10 x 3 = ?", "30", "20", "40", 0);
+        Q("5 x 4 = ?", "20", "30", "10", 0);
+        Q("6 x 3 = ?", "18", "17", "19", 0);
+        Q("7 x 2 = ?", "14", "13", "16", 0);
+        Q("6 / 2 = ?", "3", "1", "2", 0);
+        Q("12 / 3 = ?", "4", "5", "3", 0);
+        Q("16 / 4 = ?", "4", "2", "5", 0);
+        Q("15 / 5 = ?", "3", "1", "4", 0);
+        Q("10 / 5 = ?", "2", "4", "1", 0);
+        Q("8 / 2 = ?", "4", "5", "6", 0);
+        Q("What number comes after 19?", "20", "18", "21", 0);
+        Q("What number comes before 10?", "9", "11", "8", 0);
+        Q("Which number is even?", "4", "7", "9", 0);
+        Q("Which number is odd?", "7", "4", "8", 0);
+        Q("How many sides does a pentagon have?", "5", "6", "4", 0);
+        Q("How many sides does a hexagon have?", "6", "5", "8", 0);
+        Q("How many corners does a square have?", "4", "3", "5", 0);
+        Q("How many centavos are in one peso?", "100", "10", "50", 0);
+        Q("Which shape has no corners?", "Circle", "Square", "Triangle", 0);
+        Q("Which is the largest number?", "100", "10", "50", 0);
+        Q("What is the Roman numeral for 5?", "V", "X", "I", 0);
+        Q("How many zeros are in 100?", "2", "1", "3", 0);
+        Q("What is 1 + 2 + 3?", "6", "5", "7", 0);
+        Q("What is 2 + 2 + 2?", "6", "8", "4", 0);
+        Q("How many legs do 2 dogs have?", "8", "4", "6", 0);
+        Q("You have 3 apples and get 2 more. How many now?", "5", "6", "4", 0);
+        Q("You have 10 candies and eat 4. How many are left?", "6", "5", "7", 0);
+        Q("How many days are in 2 weeks?", "14", "7", "12", 0);
+        Q("How many wheels do 2 bicycles have?", "4", "2", "6", 0);
+        Q("What is a dozen?", "12", "10", "6", 0);
+        Q("How many minutes are in half an hour?", "30", "15", "60", 0);
+        Q("Which number is between 4 and 6?", "5", "3", "7", 0);
+        Q("Which number is greater, 6 or 8?", "8", "6", "7", 0);
+        Q("Count by 10s: 10, 20, 30, ?", "40", "50", "35", 0);
     }
 
     void AddITQuestions()
@@ -273,6 +333,66 @@ public class QuizManager : MonoBehaviour
         Q("What does Ctrl+Z do?", "Undo", "Print", "Close", 0);
         Q("The @ symbol is used in?", "Email addresses", "Math", "Music", 0);
         Q("Which one is used to draw on a computer?", "Paint", "Calculator", "Clock", 0);
+        Q("Which device records your voice?", "Microphone", "Mouse", "Printer", 0);
+        Q("Which device shows you on a video call?", "Webcam", "Keyboard", "Speaker", 0);
+        Q("What is a flash drive used for?", "Storing files", "Cooking", "Cleaning", 0);
+        Q("Which app is used to type documents?", "Microsoft Word", "Paint", "Calculator", 0);
+        Q("Which app is used to make slideshows?", "PowerPoint", "Notepad", "Calculator", 0);
+        Q("Which app is used for spreadsheets?", "Excel", "Paint", "Chrome", 0);
+        Q("Which one is a video game console?", "PlayStation", "Keyboard", "Mouse", 0);
+        Q("Which company makes the iPhone?", "Apple", "Samsung", "Google", 0);
+        Q("Which company makes Windows?", "Microsoft", "Apple", "Google", 0);
+        Q("What is Google Maps used for?", "Finding directions", "Typing", "Printing", 0);
+        Q("Which key makes capital letters?", "Shift", "Tab", "Esc", 0);
+        Q("Which key cancels or exits?", "Esc", "Enter", "Space", 0);
+        Q("The X button on a window does what?", "Closes it", "Prints it", "Saves it", 0);
+        Q("Which shortcut selects everything?", "Ctrl+A", "Ctrl+Z", "Ctrl+X", 0);
+        Q("Which shortcut cuts?", "Ctrl+X", "Ctrl+C", "Ctrl+S", 0);
+        Q("Which shortcut prints?", "Ctrl+P", "Ctrl+Q", "Ctrl+B", 0);
+        Q("What does the Recycle Bin hold?", "Deleted files", "Music", "Games", 0);
+        Q("Which device gives Wi-Fi at home?", "Router", "Printer", "Speaker", 0);
+        Q("What is a computer virus?", "A harmful program", "A real sickness", "A game", 0);
+        Q("Which password is the strongest?", "T7#kP9!x", "1234", "abc", 0);
+        Q("Should you share your password?", "No", "Yes", "With everyone", 0);
+        Q("What does download mean?", "Save a file from the internet", "Delete a file", "Print a file", 0);
+        Q("What does upload mean?", "Send a file to the internet", "Delete a file", "Turn off", 0);
+        Q("What does online mean?", "Connected to the internet", "Turned off", "Broken", 0);
+        Q("What does offline mean?", "Not connected to the internet", "Very fast", "Very loud", 0);
+        Q("Which one is a tablet?", "iPad", "Printer", "Mouse", 0);
+        Q("Which one is a messaging app?", "Messenger", "Paint", "Excel", 0);
+        Q("What is TikTok mostly used for?", "Short videos", "Typing", "Printing", 0);
+        Q("What is an emoji?", "A small picture icon", "A kind of cable", "A mouse", 0);
+        Q("What does a keyboard have?", "Keys", "Wheels", "Wings", 0);
+        Q("Which part of a mouse scrolls pages?", "The wheel", "The cable", "The screen", 0);
+        Q("What do programmers write?", "Code", "Songs", "Recipes", 0);
+        Q("What is a bug in a program?", "A mistake in the code", "An insect", "A game", 0);
+        Q("What is an app?", "A program on a phone or computer", "A cable", "A battery", 0);
+        Q("Which one is a web address?", "www.google.com", "12345", "Ctrl+C", 0);
+        Q("What is Bluetooth used for?", "Wireless connection", "Cooking", "Washing", 0);
+        Q("Which device charges a phone?", "Charger", "Mouse", "Keyboard", 0);
+        Q("What powers a laptop when unplugged?", "Battery", "Mouse", "Keyboard", 0);
+        Q("What does Ctrl stand for?", "Control", "Computer", "Cursor", 0);
+        Q("What is the Start button on Windows for?", "Opening apps and menus", "Printing", "Charging", 0);
+        Q("What is a file?", "A saved document or picture", "A type of cable", "A mouse", 0);
+        Q("What is a folder used for?", "Keeping files organized", "Playing music", "Printing", 0);
+        Q("Pictures on a screen are made of tiny dots called?", "Pixels", "Wires", "Keys", 0);
+        Q("What does Ctrl+F do?", "Finds words", "Fixes errors", "Fills the page", 0);
+        Q("What does refresh do on a web page?", "Reloads the page", "Closes the browser", "Deletes the page", 0);
+        Q("Which one is an email address?", "name@gmail.com", "www.google.com", "09123456789", 0);
+        Q("Which camera do you use for a selfie?", "Front camera", "Speaker", "Charger", 0);
+        Q("Which one is a streaming site?", "Netflix", "Paint", "Calculator", 0);
+        Q("What does Mute do?", "Turns off the sound", "Makes the screen bright", "Prints a page", 0);
+        Q("What does Shut down do?", "Turns off the computer", "Opens a game", "Prints a page", 0);
+        Q("Which browser is made by Microsoft?", "Edge", "Excel", "Word", 0);
+        Q("What does a printer need to print?", "Paper and ink", "Water", "Sand", 0);
+        Q("Which one is a computer brand?", "Acer", "Pepsi", "Nike", 0);
+        Q("What is a cursor?", "The arrow you move on the screen", "A kind of cable", "A battery", 0);
+        Q("What does copy and paste do?", "Makes a duplicate", "Deletes a file", "Prints a file", 0);
+        Q("What do we call the programs on a computer?", "Software", "Hardware", "Cable", 0);
+        Q("What do we call parts you can touch, like a mouse?", "Hardware", "Software", "Internet", 0);
+        Q("Which symbol is a hashtag?", "#", "@", "$", 0);
+        Q("Which one is an input device?", "Keyboard", "Monitor", "Speaker", 0);
+        Q("Which one is an output device?", "Monitor", "Keyboard", "Mouse", 0);
     }
 
     void AddGeneralQuestions()
@@ -317,6 +437,66 @@ public class QuizManager : MonoBehaviour
         Q("Which animal has a very long neck?", "Giraffe", "Rabbit", "Turtle", 0);
         Q("Which one is a Filipino vehicle?", "Jeepney", "Pillow", "Spoon", 0);
         Q("What do we use to see in the dark?", "Flashlight", "Spoon", "Pillow", 0);
+        Q("Which animal says woof?", "Dog", "Cat", "Cow", 0);
+        Q("Which animal says moo?", "Cow", "Pig", "Duck", 0);
+        Q("Which animal lays eggs?", "Chicken", "Dog", "Cat", 0);
+        Q("Which animal has a trunk?", "Elephant", "Lion", "Rabbit", 0);
+        Q("Which animal lives in water?", "Fish", "Dog", "Horse", 0);
+        Q("Which black and white animal eats bamboo?", "Panda", "Lion", "Eagle", 0);
+        Q("Which animal hops?", "Rabbit", "Snake", "Fish", 0);
+        Q("Which animal is called man's best friend?", "Dog", "Cat", "Fish", 0);
+        Q("Which animal has black and white stripes?", "Zebra", "Elephant", "Dog", 0);
+        Q("Mixing blue and yellow makes which color?", "Green", "Purple", "Orange", 0);
+        Q("Mixing red and white makes which color?", "Pink", "Green", "Black", 0);
+        Q("What does a red traffic light mean?", "Stop", "Go", "Dance", 0);
+        Q("What does a green traffic light mean?", "Go", "Stop", "Sleep", 0);
+        Q("How many wheels does a bicycle have?", "2", "4", "6", 0);
+        Q("How many wheels does a tricycle have?", "3", "2", "5", 0);
+        Q("How many eyes do we have?", "2", "1", "3", 0);
+        Q("How many fingers are on two hands?", "10", "8", "12", 0);
+        Q("How many legs does a spider have?", "8", "6", "4", 0);
+        Q("How many days does February have in a normal year?", "28", "30", "31", 0);
+        Q("Which colors are in the Philippine flag?", "Blue, red, white and yellow", "Green and purple", "Black and orange", 0);
+        Q("In which country is the Eiffel Tower?", "France", "Italy", "Spain", 0);
+        Q("Which country has the Great Wall?", "China", "Japan", "Brazil", 0);
+        Q("Which country has kangaroos?", "Australia", "Philippines", "Canada", 0);
+        Q("Which country is the home of pizza?", "Italy", "Japan", "Peru", 0);
+        Q("Which country is the home of sushi?", "Japan", "Spain", "Kenya", 0);
+        Q("What is the highest mountain in the Philippines?", "Mount Apo", "Mayon Volcano", "Taal Volcano", 0);
+        Q("Which volcano has a perfect cone shape?", "Mayon Volcano", "Mount Apo", "Taal Volcano", 0);
+        Q("Which city is called the City of Golden Friendship?", "Cagayan de Oro", "Manila", "Baguio", 0);
+        Q("Which city is the Summer Capital of the Philippines?", "Baguio", "Davao", "Cebu", 0);
+        Q("Which city is called the Queen City of the South?", "Cebu", "Manila", "Zamboanga", 0);
+        Q("Which fruit is called the king of fruits?", "Durian", "Banana", "Apple", 0);
+        Q("Which festival is held in Cebu every January?", "Sinulog", "Kadayawan", "Panagbenga", 0);
+        Q("Which festival is held in Davao?", "Kadayawan", "Sinulog", "Pahiyas", 0);
+        Q("What is the Philippine national anthem called?", "Lupang Hinirang", "Bahay Kubo", "Jingle Bells", 0);
+        Q("Which one is a Filipino folk song?", "Bahay Kubo", "Happy Birthday", "Jingle Bells", 0);
+        Q("What is the Filipino word for thank you?", "Salamat", "Kumusta", "Paalam", 0);
+        Q("What is the Filipino word for good morning?", "Magandang umaga", "Magandang gabi", "Paalam", 0);
+        Q("What does Mabuhay mean?", "Long live or welcome", "Goodbye", "Sorry", 0);
+        Q("What do we call a Filipino hut made of bamboo?", "Bahay kubo", "Igloo", "Castle", 0);
+        Q("Which Filipino dish has chicken or pork in soy sauce and vinegar?", "Adobo", "Sushi", "Pizza", 0);
+        Q("Which Filipino dessert has shaved ice?", "Halo-halo", "Pancit", "Adobo", 0);
+        Q("Which Filipino sour soup is popular?", "Sinigang", "Ramen", "Pho", 0);
+        Q("What is the national sport of the Philippines?", "Arnis", "Judo", "Karate", 0);
+        Q("How many days are in a year?", "365", "360", "400", 0);
+        Q("Who teaches students in school?", "Teacher", "Doctor", "Farmer", 0);
+        Q("Who helps sick people get better?", "Doctor", "Farmer", "Driver", 0);
+        Q("Who puts out fires?", "Firefighter", "Teacher", "Cook", 0);
+        Q("Who grows rice?", "Farmer", "Singer", "Pilot", 0);
+        Q("Who flies an airplane?", "Pilot", "Cook", "Teacher", 0);
+        Q("What do we use to tell time?", "Clock", "Spoon", "Pillow", 0);
+        Q("What do we use to write on paper?", "Pen", "Spoon", "Plate", 0);
+        Q("What do we wear on our feet?", "Shoes", "Hat", "Gloves", 0);
+        Q("What do we call water falling from the sky?", "Rain", "Sand", "Dust", 0);
+        Q("What do we call a big storm in the Philippines?", "Typhoon", "Blizzard", "Sandstorm", 0);
+        Q("Which month is Christmas in?", "December", "July", "March", 0);
+        Q("What do we celebrate on December 25?", "Christmas", "Halloween", "Valentine's Day", 0);
+        Q("What is the date of Philippine Independence Day?", "June 12", "July 4", "December 25", 0);
+        Q("Which planet is closest to the Sun?", "Mercury", "Earth", "Saturn", 0);
+        Q("Which body part do we use to see?", "Eyes", "Ears", "Nose", 0);
+        Q("What do fish use to breathe?", "Gills", "Lungs", "Wings", 0);
     }
 
     void Update()
@@ -342,12 +522,43 @@ public class QuizManager : MonoBehaviour
         }
     }
 
+    // The memory of asked questions is saved per category, so a new game
+    // keeps going with questions the player has not seen yet
+    string SeenKey { get { return "Seen_" + GameSettings.Category + "_" + questions.Count; } }
+
+    void LoadSeen()
+    {
+        seen.Clear();
+        string saved = PlayerPrefs.GetString(SeenKey, "");
+        if (saved.Length == 0) return;
+
+        foreach (string part in saved.Split(','))
+        {
+            int v;
+            if (int.TryParse(part, out v) && v >= 0 && v < questions.Count) seen.Add(v);
+        }
+    }
+
+    void SaveSeen()
+    {
+        PlayerPrefs.SetString(SeenKey, string.Join(",", seen));
+        PlayerPrefs.Save();
+    }
+
     // Every question is asked once before any question comes back
     int NextQuestionIndex()
     {
         if (deck.Count == 0)
         {
-            for (int i = 0; i < questions.Count; i++) deck.Add(i);
+            for (int i = 0; i < questions.Count; i++)
+                if (!seen.Contains(i)) deck.Add(i);
+
+            // Every question has been asked, so start a new round
+            if (deck.Count == 0)
+            {
+                seen.Clear();
+                for (int i = 0; i < questions.Count; i++) deck.Add(i);
+            }
 
             for (int i = deck.Count - 1; i > 0; i--)
             {
@@ -369,6 +580,8 @@ public class QuizManager : MonoBehaviour
 
         int pick = deck[deck.Count - 1];
         deck.RemoveAt(deck.Count - 1);
+        seen.Add(pick);
+        SaveSeen();
         return pick;
     }
 
